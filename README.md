@@ -54,6 +54,14 @@ to the number plus one). Own treasure: keep guessing. Empty sea or the other cre
 phone can pass the turn. The Kraken: the crew that woke it loses. First crew to uncover all its treasure wins.
 The rules of both versions are also inside the app (the **?** button; tabs switch between Classic and Castaways).
 
+## Look
+
+The Kraken on the first screen is a real 3D creature on Android 13 and later (ray-marched in a small shader, see
+`KrakenMascot.kt`): it bobs, blinks, curls its tentacles and turns with the tilt of the phone. Older phones get a
+shaded 2D one. Buttons are chunky and sink when pressed, the night-sea backdrop drifts (blue in the classic game,
+green for the castaways), a card pops when it is revealed and the winners get confetti. The text is set in
+[Fredoka](https://fonts.google.com/specimen/Fredoka) (SIL Open Font License, see `licenses/`).
+
 ## Sound and music
 
 The sound effects and the music are generated with [ElevenLabs](https://elevenlabs.io) from the prompts in

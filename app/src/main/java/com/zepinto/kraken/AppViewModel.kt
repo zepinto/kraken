@@ -107,6 +107,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Screen.HOST -> null
     }
 
+    /** A sound of the interface (button presses and the like); these never travel between the phones. */
+    fun play(cue: Cue, rate: Float = 1f) = sfx.ui(cue, rate)
+
     fun setMusic(on: Boolean) {
         _state.update { it.copy(musicOn = on) }
         music.setEnabled(on)

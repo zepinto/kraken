@@ -2,6 +2,14 @@ package com.zepinto.kraken
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -116,7 +124,19 @@ fun KrakenApp(vm: AppViewModel = viewModel()) {
     // declared last so it wins: Back closes the rules page first
     BackHandler(enabled = showRules) { showRules = false }
 
-    CompositionLocalProvider(LocalStrings provides t) {
+    val accent = if (state.screen == Screen.CASTAWAYS_HOME || state.screen == Screen.CASTAWAYS) Palette.Treasure else Palette.Blue
+    // a crew found all its treasure (or the castaways did): confetti
+    val celebrate = !showRules && when (state.screen) {
+        Screen.HOST -> state.game?.winner != null
+        Screen.TABLE -> state.view?.winner != null
+        Screen.CASTAWAYS -> state.castaways?.phase == CastawaysPhase.WON
+        else -> false
+    }
+    val tilt = rememberTilt()
+
+    CompositionLocalProvider(LocalStrings provides t, LocalTilt provides tilt, LocalSfx provides vm::play) {
+        Backdrop(Modifier.fillMaxSize(), accent)
+        key(if (showRules) -1 else state.screen.ordinal) { Entering {
         if (showRules) {
             RulesScreen(initialCastaways = rulesCastaways, onBack = { showRules = false })
         } else {
@@ -170,6 +190,8 @@ fun KrakenApp(vm: AppViewModel = viewModel()) {
                 )
             }
         }
+        } }
+        if (celebrate) Confetti(Modifier.fillMaxSize())
 
         state.pairing?.let { p ->
             AlertDialog(
@@ -217,44 +239,32 @@ fun KrakenApp(vm: AppViewModel = viewModel()) {
 
 // ---------------------------------------------------------------- shared pieces
 
+/** A new screen rises into place. */
 @Composable
-private fun Logo(modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.logo_kraken), contentDescription = null, modifier = modifier)
+internal fun Entering(content: @Composable () -> Unit) {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(260)) }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer {
+            alpha = a.value
+            translationY = (1f - a.value) * 22.dp.toPx()
+        }
+    ) { content() }
 }
 
 /** Music on or off. The sound effects stay on: they are part of the game. */
 @Composable
 internal fun MusicButton(on: Boolean, label: String, tint: Color, onClick: () -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = tint.copy(alpha = if (on) 0.2f else 0.06f),
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .semantics { contentDescription = label }
-            .clickable(onClick = onClick),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(if (on) "🎵" else "🔇", fontSize = 20.sp)
-        }
+    Press3D(onClick, Modifier.defaultMinSize(46.dp, 50.dp).semantics { contentDescription = label }, color = if (on) tint else Color(0xFF3A4270), depth = 4.dp, padding = PaddingValues(0.dp)) {
+        Text(if (on) "🎵" else "🔇", fontSize = 19.sp)
     }
 }
 
 @Composable
 internal fun HelpButton(onClick: () -> Unit) {
     val t = LocalStrings.current
-    Surface(
-        shape = CircleShape,
-        color = Palette.Aqua.copy(alpha = 0.2f),
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .semantics { contentDescription = t.rulesButton }
-            .clickable(onClick = onClick),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text("?", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Palette.Aqua)
-        }
+    Press3D(onClick, Modifier.defaultMinSize(46.dp, 50.dp).semantics { contentDescription = t.rulesButton }, color = Palette.Aqua, depth = 4.dp, padding = PaddingValues(0.dp)) {
+        Text("?", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.Ink)
     }
 }
 
@@ -308,13 +318,27 @@ internal fun WordCell(
     onClick: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(10.dp)
+    val sfx = LocalSfx.current
+    // a card that changes colour (it was just revealed) pops
+    val pop = remember { Animatable(1f) }
+    var shown by remember { mutableStateOf(fill) }
+    LaunchedEffect(fill) {
+        if (fill != shown) {
+            shown = fill
+            pop.snapTo(0.8f)
+            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 380f))
+        }
+    }
     BoxWithConstraints(
         modifier
+            .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
             .aspectRatio(0.92f)
             .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable { sfx(Cue.SELECT, 1f); onClick() } else Modifier)
             .alpha(dim)
             .background(fill)
+            // lit from above, shaded below: the cards read as little tiles
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent, Color.Black.copy(alpha = 0.20f))))
             .typePattern(pattern)
             .then(if (ring != null) Modifier.border(4.dp, ring, shape) else if (selected) Modifier.border(3.dp, Palette.Aqua, shape) else Modifier),
         contentAlignment = Alignment.Center,
@@ -379,14 +403,13 @@ private fun HomeScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .appBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Logo(Modifier.size(76.dp))
+            KrakenMascot(Modifier.size(88.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("KRAKEN", fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
@@ -423,22 +446,14 @@ private fun HomeScreen(
 
 @Composable
 internal fun RoleCard(emoji: String, title: String, desc: String, color: Color, onClick: () -> Unit) {
-    Surface(
-        shape = Soft,
-        color = color.copy(alpha = 0.25f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(2.dp, color, Soft)
-            .clip(Soft)
-            .clickable(onClick = onClick),
-    ) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Press3D(onClick, Modifier.fillMaxWidth(), color = color.darken(0.25f), radius = 22.dp, depth = 7.dp, cue = Cue.SLIDE, padding = PaddingValues(18.dp), gloss = false) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(emoji, fontSize = 40.sp)
             Spacer(Modifier.width(16.dp))
             Column {
-                Text(title, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(Modifier.height(2.dp))
-                Text(desc, fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f))
+                Text(desc, fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f))
             }
         }
     }
@@ -499,7 +514,6 @@ private fun HostScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .appBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -528,12 +542,12 @@ private fun HostScreen(
         }
 
         if (!g.over) {
-            PillButton(t.endTurn, onEndTurn, Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.16f), content = Color.White)
+            PillButton(t.endTurn, onEndTurn, Modifier.fillMaxWidth(), color = Palette.Slate, content = Color.White)
         }
 
         if (!state.tableConnected) ConnectPanel(state, onAllowNearby)
 
-        PillButton(t.newGame, onNewGame, Modifier.fillMaxWidth(), color = if (g.over) Palette.Sun else Color.Transparent, content = if (g.over) Palette.Ink else Palette.Aqua)
+        PillButton(t.newGame, onNewGame, Modifier.fillMaxWidth(), color = if (g.over) Palette.Sun else Palette.Deep, content = if (g.over) Palette.Ink else Palette.Aqua)
     }
 }
 
@@ -622,7 +636,6 @@ private fun JoinScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .appBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -732,7 +745,6 @@ private fun TableScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .appBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -801,7 +813,7 @@ private fun TableScreen(
                 color = Palette.team(v.turn),
                 content = Color.White,
             )
-            PillButton(t.endTurn, onEndTurn, Modifier.fillMaxWidth(), enabled = state.status == ClientStatus.CONNECTED, color = Color.White.copy(alpha = 0.16f), content = Color.White)
+            PillButton(t.endTurn, onEndTurn, Modifier.fillMaxWidth(), enabled = state.status == ClientStatus.CONNECTED, color = Palette.Slate, content = Color.White)
         } else {
             Text(t.waitingNewGame, color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
@@ -818,7 +830,6 @@ private fun RulesScreen(initialCastaways: Boolean, onBack: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .appBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp),

@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             MaterialTheme(
+                typography = AppTypography,
                 colorScheme = darkColorScheme(
                     primary = Palette.Sun,
                     secondary = Palette.Aqua,

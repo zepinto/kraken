@@ -54,7 +54,6 @@ internal fun CastawaysHomeScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .appBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -127,7 +126,6 @@ internal fun CastawaysScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .appBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -221,7 +219,7 @@ internal fun CastawaysScreen(
                     t.newGame,
                     onNewGame,
                     Modifier.fillMaxWidth(),
-                    color = if (v.over) Palette.Sun else Color.Transparent,
+                    color = if (v.over) Palette.Sun else Palette.Deep,
                     content = if (v.over) Palette.Ink else Palette.Aqua,
                 )
             } else if (v.over) {
@@ -246,7 +244,7 @@ internal fun CastawaysScreen(
                     onPass,
                     Modifier.fillMaxWidth(),
                     enabled = v.guessesThisTurn >= 1 && connected,
-                    color = Color.White.copy(alpha = 0.16f),
+                    color = Palette.Slate,
                     content = Color.White,
                 )
                 if (v.guessesThisTurn < 1) {

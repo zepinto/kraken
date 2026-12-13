@@ -19,6 +19,26 @@
     "win": {
       "prompt": "A rousing pirate victory fanfare: a short jolly accordion and fiddle flourish, a ship's bell ringing twice and a small crew cheering 'hooray'.",
       "seconds": 3.5
+    },
+    "tap": {
+      "prompt": "A single soft, round user-interface button click: one short bubbly wooden tap. Dry, close, no reverb, no tail.",
+      "seconds": 0.5,
+      "gain": -6
+    },
+    "select": {
+      "prompt": "A single bright marimba note, one soft mallet hit, friendly user-interface selection sound. Dry, close, short.",
+      "seconds": 0.5,
+      "gain": -3
+    },
+    "slide": {
+      "prompt": "A single playing card sliding quickly across a felt card table: one short soft paper swish. Dry, close.",
+      "seconds": 0.6,
+      "gain": -3
+    },
+    "error": {
+      "prompt": "A soft, friendly 'nope' interface sound: two quick muted low marimba notes going down. Dry, close.",
+      "seconds": 0.6,
+      "gain": -4
     }
   },
   "music": {

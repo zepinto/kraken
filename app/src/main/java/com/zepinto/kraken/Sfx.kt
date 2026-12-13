@@ -16,6 +16,14 @@ private fun SoundCue.res(): Int = when (this) {
     SoundCue.WIN -> R.raw.sfx_win
 }
 
+/** Sounds of the interface itself (buttons, cards), which never travel between the phones. */
+enum class Cue(val res: Int) {
+    TAP(R.raw.sfx_tap),
+    SELECT(R.raw.sfx_select),
+    SLIDE(R.raw.sfx_slide),
+    ERROR(R.raw.sfx_error),
+}
+
 private val gameAudio: AudioAttributes = AudioAttributes.Builder()
     .setUsage(AudioAttributes.USAGE_GAME)
     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -23,12 +31,19 @@ private val gameAudio: AudioAttributes = AudioAttributes.Builder()
 
 /** The game's sound effects (made with ElevenLabs, see tools/audio.json), loaded once and played from memory. */
 class Sfx(context: Context) {
-    private val pool = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(gameAudio).build()
+    private val pool = SoundPool.Builder().setMaxStreams(6).setAudioAttributes(gameAudio).build()
     private val ids = SoundCue.entries.associateWith { pool.load(context, it.res(), 1) }
 
     fun play(cue: SoundCue) {
         // a sound that fails to load or play must never break the game
         ids[cue]?.let { pool.play(it, 1f, 1f, 1, 0, 1f) }
+    }
+
+    private val uiIds = Cue.entries.associateWith { pool.load(context, it.res, 1) }
+
+    /** [rate] changes the pitch: 1 is as recorded, 2 an octave up, 0.5 an octave down. */
+    fun ui(cue: Cue, rate: Float = 1f) {
+        uiIds[cue]?.let { pool.play(it, 1f, 1f, 1, 0, rate.coerceIn(0.5f, 2f)) }
     }
 
     fun release() = pool.release()
