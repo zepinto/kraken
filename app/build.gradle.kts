@@ -12,8 +12,8 @@ android {
         applicationId = "com.zepinto.kraken"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "2.1"
+        versionCode = 7
+        versionName = "2.2"
     }
 
     // Google Play build: `./gradlew bundleRelease -Pplay` signs the App Bundle with the upload key named by
@@ -65,6 +65,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     // Live link between the two phones without internet: Bluetooth / Wi-Fi Direct through Google Play services.
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
+    // The board on a TV: a small web server on the captains' phone (shared with the other pass-the-phone games).
+    implementation(project(":tvscreen"))
 
     testImplementation("junit:junit:4.13.2")
     // The Android SDK only ships stubs of org.json for unit tests; the real library makes the protocol testable on the JVM.

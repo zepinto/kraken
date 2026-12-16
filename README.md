@@ -46,6 +46,14 @@ it (use **Resume game**).
 > phone found the captains' phone without typing any address and the game played normally. It has not been
 > tried on every Android version yet.
 
+## On a TV
+
+The captains' phone can also show the game on a TV, a laptop or a tablet: it serves a web page (port 8766) that any
+browser on the same Wi-Fi opens, from the address or the QR code shown in the lobby. The page shows the words and the
+cards already turned, with the crews' colours, the turn and the sounds, never the sea chart. It follows the game live
+(Server-Sent Events) and needs nothing installed. The server is the [tvscreen](https://github.com/zepinto/tvscreen)
+library, a git submodule in `tvscreen/`; the page is `app/src/main/assets/tv/`.
+
 ## Rules implemented
 
 25 words; the crew that starts has 9 treasures, the other crew 8, plus 7 empty sea and 1 Kraken.
@@ -83,6 +91,7 @@ The 🎵 button on the first screen turns the music off. The sound effects stay 
 Requirements: JDK 17 or newer and the Android SDK (platform 36).
 
 ```sh
+git submodule update --init                            # the tvscreen library
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # path to your Android SDK
 ./gradlew testDebugUnitTest assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk

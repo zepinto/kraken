@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.zepinto.tvscreen.TvServer
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -53,6 +54,9 @@ data class UiState(
     val wifiAddresses: List<String> = emptyList(),
     val nearbyActive: Boolean = false,
     val nearbyProblem: Boolean = false,
+    /** The port of the TV page (0 when it is not served), and how many screens are showing it. */
+    val tvPort: Int = 0,
+    val tvScreens: Int = 0,
 
     // table phone
     val view: BoardView? = null,
@@ -143,6 +147,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         nearbyHost?.send(text)
     }
 
+    // ---------- the board on a TV: the same public state the table phone gets, never the key
+
+    private var tv: TvServer? = null
+
+    private fun startTv() {
+        stopTv()
+        val server = TvServer(
+            files = ::tvFile,
+            preferredPort = TV_PORT,
+            onScreens = { n -> post { _state.update { it.copy(tvScreens = n) } } },
+        )
+        if (!server.start()) return
+        tv = server
+        session?.let { server.publish(Protocol.state(it.game)) }
+        _state.update { it.copy(tvPort = server.port, tvScreens = 0) }
+    }
+
+    private fun stopTv() {
+        tv?.stop()
+        tv = null
+        _state.update { it.copy(tvPort = 0, tvScreens = 0) }
+    }
+
+    /** The files of the TV page: assets/tv/, and the game's own sound effects. */
+    private fun tvFile(name: String): ByteArray? {
+        if (name.startsWith("sfx/")) {
+            val id = TV_SOUNDS[name.removePrefix("sfx/").removeSuffix(".ogg")] ?: return null
+            return appContext.resources.openRawResource(id).use { it.readBytes() }
+        }
+        return runCatching { appContext.assets.open("tv/" + name).use { it.readBytes() } }.getOrNull()
+    }
+
     private val hostListener = object : HostListener {
         override fun onPairingRequest(peerId: String, peerName: String, digits: String?, accept: () -> Unit, reject: () -> Unit) = post {
             if (peerName in trusted) {
@@ -209,6 +245,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         hostSnapshot = game.snapshot()
         save(game)
         prefs.edit().putString(KEY_PIN, pin).apply()
+        startTv()
         val link = LanHostLink(pin)
         lan = link
         link.start(hostListener)
@@ -240,6 +277,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onHostGameChanged(g: GameState) {
         save(g)
+        tv?.publish(Protocol.state(g))
         cueFor(hostSnapshot, g.snapshot())?.let(sfx::play)
         hostSnapshot = g.snapshot()
         _state.update { it.copy(game = g) }
@@ -365,6 +403,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadSavedCastaways(): CastawaysState? = prefs.getString(KEY_CASTAWAYS, null)?.let { CastawaysCodec.load(it) }
 
     private fun stopHostLinks() {
+        stopTv()
         lan?.stop()
         nearbyHost?.stop()
         lan = null
@@ -613,5 +652,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_SUFFIX = "device_suffix"
         const val RECONNECT_MS = 3_000L
         const val NEARBY_RESTART_MS = 20_000L
+        /** The TV page's port when it is free (the Wi-Fi link uses 8765). */
+        const val TV_PORT = 8766
+        val TV_SOUNDS = mapOf(
+            "good" to R.raw.sfx_good, "neutral" to R.raw.sfx_neutral, "bad" to R.raw.sfx_bad, "kraken" to R.raw.sfx_kraken,
+            "win" to R.raw.sfx_win, "slide" to R.raw.sfx_slide, "select" to R.raw.sfx_select,
+        )
     }
 }

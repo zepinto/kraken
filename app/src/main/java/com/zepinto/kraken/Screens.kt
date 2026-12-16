@@ -85,6 +85,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zepinto.tvscreen.QrCode
+import com.zepinto.tvscreen.TvNetwork
 
 @Composable
 fun KrakenApp(vm: AppViewModel = viewModel()) {
@@ -547,6 +549,8 @@ private fun HostScreen(
 
         if (!state.tableConnected) ConnectPanel(state, onAllowNearby)
 
+        if (state.tvPort > 0) TvPanel(state)
+
         PillButton(t.newGame, onNewGame, Modifier.fillMaxWidth(), color = if (g.over) Palette.Sun else Palette.Deep, content = if (g.over) Palette.Ink else Palette.Aqua)
     }
 }
@@ -590,6 +594,52 @@ private fun KeyCover(onShow: () -> Unit) {
             Text(t.keyHiddenHint, textAlign = TextAlign.Center, color = Color.White.copy(alpha = 0.7f))
             Spacer(Modifier.height(16.dp))
             PillButton(t.showKey, onShow)
+        }
+    }
+}
+
+/** How to show the board on a TV: the address of the page the captains' phone serves, and its QR code. */
+@Composable
+private fun TvPanel(state: UiState) {
+    val t = LocalStrings.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    // read again when the panel opens: the phone may have joined another network since the game started
+    val urls = remember(state.tvPort, state.lang, open) { TvNetwork.urls(state.tvPort, "lang=${state.lang.code}") }
+    Surface(
+        shape = Soft,
+        color = Color.White.copy(alpha = 0.08f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(Soft)
+            .clickable { open = !open },
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("📺", fontSize = 26.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t.tvTitle, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                    if (state.tvScreens > 0) Text("🟢 " + t.tvShowing(state.tvScreens), fontSize = 13.sp, color = Palette.Mint)
+                    else Text(t.tvHint, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                }
+                Text(if (open) "▲" else "▼", color = Palette.Aqua, fontWeight = FontWeight.Bold)
+            }
+            if (open) {
+                if (urls.isEmpty()) {
+                    Text(t.tvNoWifi, fontSize = 14.sp, color = Palette.Sun)
+                } else {
+                    Text(t.tvHelp, fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f))
+                    Text(urls.first().substringBefore("/?"), fontWeight = FontWeight.Black, fontSize = 22.sp, color = Palette.Aqua)
+                    QrCode(
+                        urls.first(),
+                        Modifier
+                            .fillMaxWidth(0.62f)
+                            .align(Alignment.CenterHorizontally)
+                            .clip(RoundedCornerShape(14.dp)),
+                    )
+                    urls.drop(1).forEach { Text(it.substringBefore("/?"), fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f)) }
+                }
+            }
         }
     }
 }
