@@ -12,8 +12,8 @@ android {
         applicationId = "com.zepinto.kraken"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.2"
+        versionCode = 8
+        versionName = "2.3"
     }
 
     // Google Play build: `./gradlew bundleRelease -Pplay` signs the App Bundle with the upload key named by

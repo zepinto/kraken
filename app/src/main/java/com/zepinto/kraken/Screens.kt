@@ -602,7 +602,8 @@ private fun KeyCover(onShow: () -> Unit) {
 @Composable
 private fun TvPanel(state: UiState) {
     val t = LocalStrings.current
-    var open by rememberSaveable { mutableStateOf(false) }
+    // open from the start, so the TV's address is not mistaken for the Wi-Fi link's above it
+    var open by rememberSaveable { mutableStateOf(true) }
     // read again when the panel opens: the phone may have joined another network since the game started
     val urls = remember(state.tvPort, state.lang, open) { TvNetwork.urls(state.tvPort, "lang=${state.lang.code}") }
     Surface(
